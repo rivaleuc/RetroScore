@@ -24,7 +24,7 @@ Retro funding decisions are subjective. There is no single source of truth for "
 ## Network
 
 - **Network:** GenLayer Bradbury Testnet (chain `4221`)
-- **Contract:** _to be deployed_
+- **Contract:** [`0x260e8E8A832bA6dea2CB03539ED6eFe729B88e51`](https://explorer-bradbury.genlayer.com/address/0x260e8E8A832bA6dea2CB03539ED6eFe729B88e51)
 
 ## Run the web app locally
 
