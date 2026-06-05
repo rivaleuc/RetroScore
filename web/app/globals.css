@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f5efe2;
+  --paper: #fbf7ec;
+  --ink: #16181b;
+  --ink-2: #4a4a47;
+  --ink-3: #797772;
+  --rule: #d9d1bf;
+  --accent: #0f5132;
+  --accent-soft: rgba(15, 81, 50, 0.08);
+  --warn: #92400e;
+  --warn-soft: rgba(146, 64, 14, 0.08);
+  --bad: #9f1239;
+  --bad-soft: rgba(159, 18, 57, 0.08);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+}
+
+html {
+  color-scheme: light;
+  background: var(--background);
+}
+
+body {
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--paper);
+}
