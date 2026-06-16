@@ -3,9 +3,7 @@
 import json
 import typing
 import dataclasses
-import numpy as np
 from genlayer import *
-import genlayermodelwrappers
 
 
 DEFAULT_RUBRIC = (
@@ -30,23 +28,27 @@ class Claim:
     reasoning: str
 
 
-@allow_storage
-@dataclasses.dataclass
-class StoredScore:
-    score: u256
-    approved: bool
-    claim_idx: u256
-
-
 def _addr_key(addr: Address) -> str:
     return str(addr)
+
+
+# Supported GenLayer value-transfer primitive: sending GEN to an EOA/EVM address
+# is an external message routed through the IC's ghost contract via the EVM
+# contract interface's emit_transfer(value=...). (gl.transfer(...) is not a
+# supported GenVM API.)
+@gl.evm.contract_interface
+class _Payee:
+    class View:
+        pass
+
+    class Write:
+        pass
 
 
 class RetroScore(gl.Contract):
     owner: str
     rubric: str
     claims: DynArray[Claim]
-    vector_store: VecDB[np.float32, typing.Literal[384], StoredScore]
     treasury_wei: u256
 
     def __init__(self):
@@ -128,16 +130,6 @@ class RetroScore(gl.Contract):
         self.claims[claim_idx].assessed = True
         self.claims[claim_idx].reasoning = result["reasoning"]
 
-        emb = self._embed(claim.description)
-        self.vector_store.insert(
-            emb,
-            StoredScore(
-                score=u256(result["score"]),
-                approved=bool(result["approved"]),
-                claim_idx=u256(claim_idx),
-            ),
-        )
-
     @gl.public.write
     def pay_out(self, claim_idx: int) -> None:
         if claim_idx < 0 or claim_idx >= len(self.claims):
@@ -154,7 +146,8 @@ class RetroScore(gl.Contract):
 
         self.claims[claim_idx].paid = True
         self.treasury_wei -= claim.payout_wei
-        gl.transfer(Address(claim.submitter), int(claim.payout_wei))
+        # Supported transfer API: external message to the submitter (EOA) carrying GEN.
+        _Payee(Address(claim.submitter)).emit_transfer(value=u256(int(claim.payout_wei)))
 
     # ----- views -----
 
@@ -228,31 +221,31 @@ class RetroScore(gl.Contract):
 
     # ----- internals -----
 
-    def _embed(self, text: str):
-        encoder = genlayermodelwrappers.SentenceTransformer("all-MiniLM-L6-v2")
-        return encoder(text)
-
     def _retrieve_precedents(self, description: str) -> list:
-        try:
-            emb = self._embed(description)
-        except Exception:
-            return []
-        precedents = []
-        for hit in self.vector_store.knn(emb, 3):
-            try:
-                idx = int(hit.value.claim_idx)
-                if 0 <= idx < len(self.claims):
-                    past = self.claims[idx]
-                    precedents.append(
-                        {
-                            "description": past.description[:200],
-                            "score": int(past.score),
-                            "approved": bool(past.approved),
-                            "similarity": float(1.0 - float(hit.distance)),
-                        }
-                    )
-            except Exception:
+        """Deterministic precedent retrieval over already-assessed claims using
+        keyword overlap (no embeddings / external model dependency, so the
+        contract runs on the stock GenVM runner and every validator computes the
+        same precedent set)."""
+        words = set(w.lower() for w in description.split() if len(w) > 4)
+        scored = []
+        for i in range(len(self.claims)):
+            past = self.claims[i]
+            if not past.assessed:
                 continue
+            past_words = set(w.lower() for w in past.description.split() if len(w) > 4)
+            overlap = len(words & past_words)
+            if overlap > 0:
+                scored.append((overlap, i, past))
+        scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        precedents = []
+        for _, idx, past in scored[:3]:
+            precedents.append(
+                {
+                    "description": past.description[:200],
+                    "score": int(past.score),
+                    "approved": bool(past.approved),
+                }
+            )
         return precedents
 
     def _run_assessment(

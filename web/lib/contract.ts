@@ -4,7 +4,7 @@ import { createClient } from "genlayer-js";
 import { testnetBradbury } from "genlayer-js/chains";
 
 export const CONTRACT_ADDRESS = (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS ??
-  "0x260e8E8A832bA6dea2CB03539ED6eFe729B88e51") as `0x${string}`;
+  "0xC6A0deF8eDA43287ACD1e37885A56178345F58B0") as `0x${string}`;
 
 export const FAUCET_URL = "https://testnet-faucet.genlayer.foundation/";
 export const EXPLORER_URL = "https://explorer-bradbury.genlayer.com";
